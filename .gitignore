@@ -30,3 +30,6 @@ npm-debug.log*
 # Generated files
 apps/web/src/routeTree.gen.ts
 drizzle/
+
+# Playwright MCP
+.playwright-mcp/

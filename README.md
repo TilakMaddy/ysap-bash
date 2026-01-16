@@ -2,6 +2,19 @@
 
 A beautiful, cyberpunk-themed learning app for mastering bash scripting from video courses.
 
+### Learn
+![Learn](screenshots/screenshot-learn.png)
+![Learn - Video Controls](screenshots/screenshot-learn-2.png)
+
+### Notes
+![Notes](screenshots/screenshot-notes.png)
+
+### Commands
+![Commands](screenshots/screenshot-commands.png)
+
+### Progress
+![Progress](screenshots/screenshot-progress.png)
+
 ## Features
 
 - **Video Learning** - Embed YouTube videos and track your progress
