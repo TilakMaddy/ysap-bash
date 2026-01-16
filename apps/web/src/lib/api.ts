@@ -89,6 +89,7 @@ export interface Note {
   id: number;
   title: string;
   content: string;
+  format: "text" | "markdown";
   timestamp: string | null;
   tags: string | null;
   createdAt: number;
@@ -98,6 +99,7 @@ export interface Note {
 export interface CreateNoteInput {
   title: string;
   content: string;
+  format?: "text" | "markdown";
   timestamp?: string;
   tags?: string[];
 }
@@ -106,6 +108,7 @@ export interface Command {
   id: number;
   command: string;
   description: string;
+  format: "text" | "markdown";
   category: string;
   example: string | null;
   createdAt: number;
@@ -114,6 +117,7 @@ export interface Command {
 export interface CreateCommandInput {
   command: string;
   description: string;
+  format?: "text" | "markdown";
   category: "files" | "text" | "system" | "network" | "scripting" | "other";
   example?: string;
 }

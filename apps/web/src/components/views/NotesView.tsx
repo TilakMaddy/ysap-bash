@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, Plus, Tag, Clock, Trash2, X, FileText, Pencil } from "lucide-react";
+import { Search, Plus, Tag, Clock, Trash2, X, FileText, Pencil, Type, Code2 } from "lucide-react";
 import { GlitchText } from "@/components/ui/GlitchText";
 import { CyberButton } from "@/components/ui/CyberButton";
+import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
 import { useNotes, useCreateNote, useDeleteNote, useUpdateNote } from "@/hooks/useNotes";
 import type { Note } from "@/lib/api";
 
@@ -16,6 +17,7 @@ const tagColors: Record<string, string> = {
 interface NoteForm {
   title: string;
   content: string;
+  format: "text" | "markdown";
   tags: string[];
 }
 
@@ -23,8 +25,9 @@ export function NotesView() {
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewingNote, setViewingNote] = useState<Note | null>(null);
   const [editingNote, setEditingNote] = useState<Note | null>(null);
-  const [noteForm, setNoteForm] = useState<NoteForm>({ title: "", content: "", tags: [] });
+  const [noteForm, setNoteForm] = useState<NoteForm>({ title: "", content: "", format: "text", tags: [] });
 
   const { data: notes, isLoading } = useNotes(search, activeFilter !== "all" ? activeFilter : undefined);
   const createNote = useCreateNote();
@@ -35,7 +38,7 @@ export function NotesView() {
 
   const openCreateModal = () => {
     setEditingNote(null);
-    setNoteForm({ title: "", content: "", tags: [] });
+    setNoteForm({ title: "", content: "", format: "text", tags: [] });
     setIsModalOpen(true);
   };
 
@@ -44,6 +47,7 @@ export function NotesView() {
     setNoteForm({
       title: note.title,
       content: note.content,
+      format: note.format || "text",
       tags: note.tags ? JSON.parse(note.tags) : [],
     });
     setIsModalOpen(true);
@@ -52,7 +56,7 @@ export function NotesView() {
   const closeModal = () => {
     setIsModalOpen(false);
     setEditingNote(null);
-    setNoteForm({ title: "", content: "", tags: [] });
+    setNoteForm({ title: "", content: "", format: "text", tags: [] });
   };
 
   const handleSaveNote = () => {
@@ -146,8 +150,8 @@ export function NotesView() {
         </CyberButton>
       </div>
 
-      {/* Notes Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* Notes Masonry Grid */}
+      <div className="columns-1 md:columns-2 lg:columns-3 gap-4 space-y-4">
         <AnimatePresence>
           {isLoading ? (
             [...Array(6)].map((_, i) => (
@@ -164,8 +168,8 @@ export function NotesView() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9 }}
                 transition={{ delay: index * 0.05 }}
-                className="group relative bg-cyber-darker rounded-xl border border-white/5 overflow-hidden hover:border-cyber-neon/30 transition-all card-hover cursor-pointer"
-                onClick={() => openEditModal(note)}
+                className="group relative bg-cyber-darker rounded-xl border border-white/5 overflow-hidden hover:border-cyber-neon/30 transition-all card-hover cursor-pointer break-inside-avoid mb-4"
+                onClick={() => setViewingNote(note)}
               >
                 <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyber-neon via-cyber-purple to-cyber-accent opacity-0 group-hover:opacity-100 transition-opacity" />
 
@@ -188,7 +192,13 @@ export function NotesView() {
                     </div>
                   </div>
 
-                  <p className="text-gray-400 text-sm line-clamp-3">{note.content}</p>
+                  {note.format === "markdown" ? (
+                    <div className="text-gray-400 text-sm line-clamp-3">
+                      <MarkdownRenderer content={note.content} />
+                    </div>
+                  ) : (
+                    <p className="text-gray-400 text-sm line-clamp-3 whitespace-pre-wrap">{note.content}</p>
+                  )}
 
                   <div className="flex flex-wrap gap-1.5">
                     {parseTags(note).map((tag: string) => (
@@ -262,13 +272,44 @@ export function NotesView() {
                   className="w-full px-4 py-3 bg-cyber-dark border border-white/10 rounded-lg focus:border-cyber-neon transition-colors"
                 />
 
-                <textarea
-                  value={noteForm.content}
-                  onChange={(e) => setNoteForm({ ...noteForm, content: e.target.value })}
-                  placeholder="Write your note here..."
-                  rows={5}
-                  className="w-full px-4 py-3 bg-cyber-dark border border-white/10 rounded-lg resize-none focus:border-cyber-neon transition-colors"
-                />
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-gray-400">Content</p>
+                    <div className="flex items-center gap-1 bg-cyber-dark rounded-lg p-1">
+                      <button
+                        type="button"
+                        onClick={() => setNoteForm({ ...noteForm, format: "text" })}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono transition-all ${
+                          noteForm.format === "text"
+                            ? "bg-cyber-neon/20 text-cyber-neon"
+                            : "text-gray-400 hover:text-gray-300"
+                        }`}
+                      >
+                        <Type className="w-3 h-3" />
+                        Text
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNoteForm({ ...noteForm, format: "markdown" })}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono transition-all ${
+                          noteForm.format === "markdown"
+                            ? "bg-cyber-purple/20 text-cyber-purple"
+                            : "text-gray-400 hover:text-gray-300"
+                        }`}
+                      >
+                        <Code2 className="w-3 h-3" />
+                        Markdown
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    value={noteForm.content}
+                    onChange={(e) => setNoteForm({ ...noteForm, content: e.target.value })}
+                    placeholder={noteForm.format === "markdown" ? "Write markdown here... (supports **bold**, *italic*, `code`, etc.)" : "Write your note here..."}
+                    rows={5}
+                    className="w-full px-4 py-3 bg-cyber-dark border border-white/10 rounded-lg resize-none focus:border-cyber-neon transition-colors font-mono text-sm"
+                  />
+                </div>
 
                 <div className="space-y-2">
                   <p className="text-sm text-gray-400 flex items-center gap-2">
@@ -305,6 +346,94 @@ export function NotesView() {
                   {editingNote ? "Update" : "Save"}
                 </CyberButton>
               </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* View Modal */}
+      <AnimatePresence>
+        {viewingNote && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+            onClick={() => setViewingNote(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="w-full max-w-2xl max-h-[80vh] bg-cyber-darker rounded-xl border border-white/10 overflow-hidden flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 shrink-0">
+                <div className="flex-1">
+                  <h2 className="text-xl font-semibold text-cyber-neon">{viewingNote.title}</h2>
+                  <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
+                    {viewingNote.timestamp && (
+                      <span className="flex items-center gap-1 text-cyber-purple">
+                        <Clock className="w-3 h-3" />
+                        {viewingNote.timestamp}
+                      </span>
+                    )}
+                    <span>{formatDate(viewingNote.createdAt)}</span>
+                    {viewingNote.format === "markdown" && (
+                      <span className="px-2 py-0.5 bg-cyber-purple/20 text-cyber-purple rounded text-xs">
+                        Markdown
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setViewingNote(null);
+                      openEditModal(viewingNote);
+                    }}
+                    className="p-2 text-gray-400 hover:text-cyber-neon transition-colors"
+                    title="Edit"
+                  >
+                    <Pencil className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={() => setViewingNote(null)}
+                    className="p-2 text-gray-400 hover:text-white transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Content */}
+              <div className="flex-1 overflow-y-auto p-6">
+                {viewingNote.format === "markdown" ? (
+                  <MarkdownRenderer content={viewingNote.content} />
+                ) : (
+                  <p className="text-gray-300 whitespace-pre-wrap leading-relaxed">{viewingNote.content}</p>
+                )}
+              </div>
+
+              {/* Tags */}
+              {parseTags(viewingNote).length > 0 && (
+                <div className="px-6 py-4 border-t border-white/5 shrink-0">
+                  <div className="flex flex-wrap gap-2">
+                    {parseTags(viewingNote).map((tag: string) => (
+                      <span
+                        key={tag}
+                        className={`px-3 py-1 text-sm rounded-full border ${
+                          tagColors[tag] || "bg-white/5 text-gray-400 border-white/10"
+                        }`}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </motion.div>
           </motion.div>
         )}

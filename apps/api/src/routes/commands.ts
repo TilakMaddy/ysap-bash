@@ -9,6 +9,7 @@ const app = new Hono();
 const createCommandSchema = z.object({
   command: z.string().min(1),
   description: z.string().min(1),
+  format: z.enum(["text", "markdown"]).default("text"),
   category: z.enum(["files", "text", "system", "network", "scripting", "other"]),
   example: z.string().optional(),
 });
@@ -50,7 +51,13 @@ app.get("/:id", (c) => {
 app.post("/", zValidator("json", createCommandSchema), (c) => {
   const data = c.req.valid("json");
 
-  const result = db.insert(schema.commands).values(data).returning().all();
+  const result = db.insert(schema.commands).values({
+    command: data.command,
+    description: data.description,
+    format: data.format || "text",
+    category: data.category,
+    example: data.example,
+  }).returning().all();
 
   // Check for ten commands achievement
   const commandCount = db.select().from(schema.commands).all();
@@ -71,7 +78,13 @@ app.put("/:id", zValidator("json", createCommandSchema.partial()), (c) => {
 
   const result = db
     .update(schema.commands)
-    .set(data)
+    .set({
+      command: data.command,
+      description: data.description,
+      format: data.format,
+      category: data.category,
+      example: data.example,
+    })
     .where(eq(schema.commands.id, id))
     .returning()
     .all();

@@ -9,6 +9,7 @@ const app = new Hono();
 const createNoteSchema = z.object({
   title: z.string().min(1),
   content: z.string().min(1),
+  format: z.enum(["text", "markdown"]).default("text"),
   timestamp: z.string().optional(),
   tags: z.array(z.string()).optional(),
 });
@@ -64,6 +65,7 @@ app.post("/", zValidator("json", createNoteSchema), (c) => {
     .values({
       title: data.title,
       content: data.content,
+      format: data.format || "text",
       timestamp: data.timestamp,
       tags: data.tags ? JSON.stringify(data.tags) : null,
     })
@@ -90,7 +92,10 @@ app.put("/:id", zValidator("json", updateNoteSchema), (c) => {
   const result = db
     .update(schema.notes)
     .set({
-      ...data,
+      title: data.title,
+      content: data.content,
+      format: data.format,
+      timestamp: data.timestamp,
       tags: data.tags ? JSON.stringify(data.tags) : undefined,
       updatedAt: new Date(),
     })

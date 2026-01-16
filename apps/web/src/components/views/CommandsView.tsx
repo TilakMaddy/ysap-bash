@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Terminal, Copy, Trash2, Check, FolderOpen, FileText, Cpu, Wifi, Code, MoreHorizontal, Edit2, X } from "lucide-react";
+import { Terminal, Copy, Trash2, Check, FolderOpen, FileText, Cpu, Wifi, Code, MoreHorizontal, Edit2, X, Type, Code2 } from "lucide-react";
 import { GlitchText } from "@/components/ui/GlitchText";
 import { TerminalCard } from "@/components/ui/TerminalCard";
 import { CyberButton } from "@/components/ui/CyberButton";
+import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
 import { useCommands, useCreateCommand, useDeleteCommand, useUpdateCommand } from "@/hooks/useCommands";
 import type { CreateCommandInput, Command } from "@/lib/api";
 
@@ -28,10 +29,12 @@ const categoryColors: Record<string, string> = {
 export function CommandsView() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [viewingCommand, setViewingCommand] = useState<Command | null>(null);
   const [editingCommand, setEditingCommand] = useState<Command | null>(null);
   const [newCommand, setNewCommand] = useState<CreateCommandInput>({
     command: "",
     description: "",
+    format: "text",
     category: "files",
     example: "",
   });
@@ -59,6 +62,7 @@ export function CommandsView() {
         setNewCommand({
           command: "",
           description: "",
+          format: "text",
           category: "files",
           example: "",
         });
@@ -79,6 +83,7 @@ export function CommandsView() {
         data: {
           command: editingCommand.command,
           description: editingCommand.description,
+          format: editingCommand.format as "text" | "markdown",
           category: editingCommand.category as CreateCommandInput["category"],
           example: editingCommand.example || undefined,
         },
@@ -122,15 +127,43 @@ export function CommandsView() {
             />
           </div>
 
-          {/* Description input */}
-          <div className="flex items-center gap-3 bg-cyber-black rounded-lg px-4 py-3 border border-white/10">
-            <span className="text-gray-500 font-mono">#</span>
-            <input
-              type="text"
+          {/* Description input with format toggle */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-gray-500 font-mono"># Description</span>
+              <div className="flex items-center gap-1 bg-cyber-black rounded-lg p-1">
+                <button
+                  type="button"
+                  onClick={() => setNewCommand({ ...newCommand, format: "text" })}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs font-mono transition-all ${
+                    newCommand.format === "text"
+                      ? "bg-cyber-neon/20 text-cyber-neon"
+                      : "text-gray-400 hover:text-gray-300"
+                  }`}
+                >
+                  <Type className="w-3 h-3" />
+                  Text
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNewCommand({ ...newCommand, format: "markdown" })}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs font-mono transition-all ${
+                    newCommand.format === "markdown"
+                      ? "bg-cyber-purple/20 text-cyber-purple"
+                      : "text-gray-400 hover:text-gray-300"
+                  }`}
+                >
+                  <Code2 className="w-3 h-3" />
+                  MD
+                </button>
+              </div>
+            </div>
+            <textarea
               value={newCommand.description}
               onChange={(e) => setNewCommand({ ...newCommand, description: e.target.value })}
-              placeholder="List all files including hidden ones"
-              className="flex-1 bg-transparent border-none outline-none font-mono text-sm text-gray-300 placeholder-gray-500"
+              placeholder={newCommand.format === "markdown" ? "Markdown description... (supports **bold**, `code`, etc.)" : "List all files including hidden ones"}
+              rows={2}
+              className="w-full bg-cyber-black rounded-lg px-4 py-3 border border-white/10 font-mono text-sm text-gray-300 placeholder-gray-500 resize-none"
             />
           </div>
 
@@ -193,8 +226,8 @@ export function CommandsView() {
         })}
       </div>
 
-      {/* Commands Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Commands Masonry Grid */}
+      <div className="columns-1 md:columns-2 gap-4 space-y-4">
         <AnimatePresence mode="popLayout">
           {isLoading ? (
             [...Array(4)].map((_, i) => (
@@ -216,7 +249,8 @@ export function CommandsView() {
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.9 }}
                   transition={{ delay: index * 0.05 }}
-                  className="group relative bg-cyber-darker rounded-xl border border-white/5 overflow-hidden hover:border-cyber-neon/20 transition-all"
+                  className="group relative bg-cyber-darker rounded-xl border border-white/5 overflow-hidden hover:border-cyber-neon/20 transition-all cursor-pointer break-inside-avoid mb-4"
+                  onClick={() => setViewingCommand(cmd)}
                 >
                   {/* Category gradient bar */}
                   <div
@@ -235,7 +269,7 @@ export function CommandsView() {
 
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button
-                          onClick={() => handleCopy(cmd.command, cmd.id)}
+                          onClick={(e) => { e.stopPropagation(); handleCopy(cmd.command, cmd.id); }}
                           className="p-1.5 text-gray-500 hover:text-cyber-neon transition-colors"
                         >
                           {copiedId === cmd.id ? (
@@ -245,13 +279,13 @@ export function CommandsView() {
                           )}
                         </button>
                         <button
-                          onClick={() => handleEdit(cmd)}
+                          onClick={(e) => { e.stopPropagation(); handleEdit(cmd); }}
                           className="p-1.5 text-gray-500 hover:text-cyber-purple transition-colors"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => deleteCommand.mutate(cmd.id)}
+                          onClick={(e) => { e.stopPropagation(); deleteCommand.mutate(cmd.id); }}
                           className="p-1.5 text-gray-500 hover:text-cyber-accent transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -267,7 +301,11 @@ export function CommandsView() {
                     </div>
 
                     {/* Description */}
-                    <p className="text-gray-400 text-sm">{cmd.description}</p>
+                    {cmd.format === "markdown" ? (
+                      <MarkdownRenderer content={cmd.description} className="text-sm" />
+                    ) : (
+                      <p className="text-gray-400 text-sm whitespace-pre-wrap">{cmd.description}</p>
+                    )}
                   </div>
                 </motion.div>
               );
@@ -342,18 +380,44 @@ export function CommandsView() {
 
                 {/* Description input */}
                 <div>
-                  <label className="block text-sm text-gray-400 mb-2 font-mono">Description</label>
-                  <div className="flex items-center gap-3 bg-cyber-black rounded-lg px-4 py-3 border border-white/10">
-                    <span className="text-gray-500 font-mono">#</span>
-                    <input
-                      type="text"
-                      value={editingCommand.description}
-                      onChange={(e) =>
-                        setEditingCommand({ ...editingCommand, description: e.target.value })
-                      }
-                      className="flex-1 bg-transparent border-none outline-none font-mono text-sm text-gray-300"
-                    />
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-sm text-gray-400 font-mono">Description</label>
+                    <div className="flex items-center gap-1 bg-cyber-black rounded-lg p-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingCommand({ ...editingCommand, format: "text" })}
+                        className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs font-mono transition-all ${
+                          editingCommand.format === "text"
+                            ? "bg-cyber-neon/20 text-cyber-neon"
+                            : "text-gray-400 hover:text-gray-300"
+                        }`}
+                      >
+                        <Type className="w-3 h-3" />
+                        Text
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCommand({ ...editingCommand, format: "markdown" })}
+                        className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs font-mono transition-all ${
+                          editingCommand.format === "markdown"
+                            ? "bg-cyber-purple/20 text-cyber-purple"
+                            : "text-gray-400 hover:text-gray-300"
+                        }`}
+                      >
+                        <Code2 className="w-3 h-3" />
+                        MD
+                      </button>
+                    </div>
                   </div>
+                  <textarea
+                    value={editingCommand.description}
+                    onChange={(e) =>
+                      setEditingCommand({ ...editingCommand, description: e.target.value })
+                    }
+                    placeholder={editingCommand.format === "markdown" ? "Markdown description..." : "Description..."}
+                    rows={3}
+                    className="w-full bg-cyber-black rounded-lg px-4 py-3 border border-white/10 font-mono text-sm text-gray-300 resize-none"
+                  />
                 </div>
 
                 {/* Category select */}
@@ -389,6 +453,104 @@ export function CommandsView() {
                 >
                   Save Changes
                 </CyberButton>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* View Modal */}
+      <AnimatePresence>
+        {viewingCommand && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+            onClick={() => setViewingCommand(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="w-full max-w-2xl max-h-[80vh] bg-cyber-darker rounded-xl border border-white/10 overflow-hidden flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 shrink-0">
+                <div className="flex items-center gap-3">
+                  {(() => {
+                    const Icon = categoryIcons[viewingCommand.category] || Terminal;
+                    return <Icon className="w-5 h-5 text-gray-400" />;
+                  })()}
+                  <span className="text-sm text-gray-400 capitalize font-mono">
+                    {viewingCommand.category}
+                  </span>
+                  {viewingCommand.format === "markdown" && (
+                    <span className="px-2 py-0.5 bg-cyber-purple/20 text-cyber-purple rounded text-xs">
+                      Markdown
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCopy(viewingCommand.command, viewingCommand.id);
+                    }}
+                    className="p-2 text-gray-400 hover:text-cyber-neon transition-colors"
+                    title="Copy command"
+                  >
+                    {copiedId === viewingCommand.id ? (
+                      <Check className="w-5 h-5 text-green-500" />
+                    ) : (
+                      <Copy className="w-5 h-5" />
+                    )}
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setViewingCommand(null);
+                      handleEdit(viewingCommand);
+                    }}
+                    className="p-2 text-gray-400 hover:text-cyber-purple transition-colors"
+                    title="Edit"
+                  >
+                    <Edit2 className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={() => setViewingCommand(null)}
+                    className="p-2 text-gray-400 hover:text-white transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Command */}
+              <div className="px-6 py-4 bg-cyber-black/30 border-b border-white/5">
+                <code className="text-cyber-neon font-mono text-lg">
+                  $ {viewingCommand.command}
+                </code>
+              </div>
+
+              {/* Description */}
+              <div className="flex-1 overflow-y-auto p-6">
+                <h4 className="text-sm text-gray-500 font-mono mb-3"># Description</h4>
+                {viewingCommand.format === "markdown" ? (
+                  <MarkdownRenderer content={viewingCommand.description} />
+                ) : (
+                  <p className="text-gray-300 whitespace-pre-wrap leading-relaxed">{viewingCommand.description}</p>
+                )}
+
+                {viewingCommand.example && (
+                  <div className="mt-6">
+                    <h4 className="text-sm text-gray-500 font-mono mb-3"># Example</h4>
+                    <div className="bg-cyber-black rounded-lg p-4 border border-white/10">
+                      <code className="text-cyber-neon font-mono text-sm">{viewingCommand.example}</code>
+                    </div>
+                  </div>
+                )}
               </div>
             </motion.div>
           </motion.div>

@@ -4,6 +4,7 @@ export const notes = sqliteTable("notes", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   title: text("title").notNull(),
   content: text("content").notNull(),
+  format: text("format").default("text").notNull(), // "text" or "markdown"
   timestamp: text("timestamp"), // Video timestamp like "01:23:45"
   tags: text("tags"), // JSON array stored as string
   createdAt: integer("created_at", { mode: "timestamp" })
@@ -16,6 +17,7 @@ export const commands = sqliteTable("commands", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   command: text("command").notNull(),
   description: text("description").notNull(),
+  format: text("format").default("text").notNull(), // "text" or "markdown"
   category: text("category").notNull(), // files, text, system, network, scripting, other
   example: text("example"),
   createdAt: integer("created_at", { mode: "timestamp" })

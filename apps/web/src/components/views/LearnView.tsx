@@ -66,9 +66,25 @@ export function LearnView() {
     }
   }, []);
 
-  // Initialize YouTube IFrame API
+  // Track if player has been initialized
+  const playerInitialized = useRef(false);
+  const initialPosition = useRef<number | null>(null);
+
+  // Capture initial position from progress data (only once)
   useEffect(() => {
-    const startTime = progressData?.progress?.lastPosition || 0;
+    if (progressData && initialPosition.current === null) {
+      initialPosition.current = progressData.progress?.lastPosition || 0;
+    }
+  }, [progressData]);
+
+  // Initialize YouTube IFrame API (only once)
+  useEffect(() => {
+    // Wait for initial position to be set
+    if (initialPosition.current === null && progressData === undefined) return;
+    if (playerInitialized.current) return;
+
+    const startTime = initialPosition.current || 0;
+    playerInitialized.current = true;
 
     // Load YouTube IFrame API script if not already loaded
     if (!window.YT) {
@@ -78,25 +94,25 @@ export function LearnView() {
       firstScriptTag.parentNode?.insertBefore(tag, firstScriptTag);
 
       window.onYouTubeIframeAPIReady = () => {
-        initPlayer(startTime);
+        createPlayer(startTime);
       };
     } else {
-      initPlayer(startTime);
+      createPlayer(startTime);
     }
 
-    function initPlayer(start: number) {
+    function createPlayer(start: number) {
       if (playerContainerRef.current && !playerRef.current) {
         playerRef.current = new window.YT.Player("youtube-player", {
           videoId: VIDEO_ID,
           playerVars: {
-            start: start,
+            start: Math.floor(start),
             enablejsapi: 1,
             modestbranding: 1,
             rel: 0,
           },
           events: {
             onReady: () => {
-              // Update time every second while playing
+              // Update time every second
               setInterval(() => {
                 if (playerRef.current) {
                   const seconds = Math.floor(playerRef.current.getCurrentTime());
@@ -109,34 +125,73 @@ export function LearnView() {
         });
       }
     }
+  }, [progressData]);
 
-    return () => {
+  // Save progress when leaving the page
+  useEffect(() => {
+    const saveOnUnload = () => {
       if (playerRef.current) {
-        playerRef.current.destroy();
-        playerRef.current = null;
+        const position = Math.floor(playerRef.current.getCurrentTime());
+        // Use sendBeacon for reliable save on page unload
+        navigator.sendBeacon(
+          "/api/progress",
+          JSON.stringify({
+            videoUrl: DEFAULT_VIDEO_URL,
+            totalDuration: TOTAL_DURATION,
+            lastPosition: position,
+          })
+        );
       }
     };
-  }, [progressData?.progress?.lastPosition]);
 
-  // Auto-save progress on mount
+    window.addEventListener("beforeunload", saveOnUnload);
+    return () => window.removeEventListener("beforeunload", saveOnUnload);
+  }, []);
+
+  // Auto-save progress every second
   useEffect(() => {
+    const saveInterval = setInterval(() => {
+      if (playerRef.current) {
+        const position = Math.floor(playerRef.current.getCurrentTime());
+        if (position > 0) {
+          updateProgress.mutate({
+            videoUrl: DEFAULT_VIDEO_URL,
+            totalDuration: TOTAL_DURATION,
+            lastPosition: position,
+          });
+        }
+      }
+    }, 1000);
+
+    // Initial save on mount
     updateProgress.mutate({
       videoUrl: DEFAULT_VIDEO_URL,
-      totalDuration: TOTAL_DURATION
+      totalDuration: TOTAL_DURATION,
     });
+
+    return () => clearInterval(saveInterval);
   }, []);
+
+  const [noteSaved, setNoteSaved] = useState(false);
 
   const handleQuickNote = () => {
     if (!quickNote.trim()) return;
 
-    createNote.mutate({
-      title: `Note at ${currentTime}`,
-      content: quickNote,
-      timestamp: currentTime,
-      tags: ["quick-note"],
-    });
-
-    setQuickNote("");
+    createNote.mutate(
+      {
+        title: `Note at ${currentTime}`,
+        content: quickNote,
+        timestamp: currentTime,
+        tags: ["quick-note"],
+      },
+      {
+        onSuccess: () => {
+          setQuickNote("");
+          setNoteSaved(true);
+          setTimeout(() => setNoteSaved(false), 2000);
+        },
+      }
+    );
   };
 
   const handleAddMarker = () => {
@@ -268,9 +323,15 @@ export function LearnView() {
             </motion.div>
           </div>
 
-          <p className="text-xs text-gray-500 font-mono">
-            Pro tip: Use Ctrl+Enter to quickly save your note
-          </p>
+          {noteSaved ? (
+            <p className="text-xs text-cyber-neon font-mono">
+              Note saved! Check the Notes tab to view it.
+            </p>
+          ) : (
+            <p className="text-xs text-gray-500 font-mono">
+              Pro tip: Use Ctrl+Enter to quickly save your note
+            </p>
+          )}
         </div>
       </TerminalCard>
 

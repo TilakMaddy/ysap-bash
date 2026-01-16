@@ -1,4 +1,4 @@
-# YSAP - Your Shell Adventure Path
+# YSAP - You Suck At Programming
 
 A beautiful, cyberpunk-themed learning app for mastering bash scripting from video courses.
 
