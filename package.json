@@ -1,0 +1,22 @@
+{
+  "name": "ysap-bash",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter @ysap/api dev\" \"pnpm --filter @ysap/web dev\"",
+    "dev:api": "pnpm --filter @ysap/api dev",
+    "dev:web": "pnpm --filter @ysap/web dev",
+    "build": "pnpm --filter @ysap/api build && pnpm --filter @ysap/web build",
+    "db:push": "pnpm --filter @ysap/api db:push",
+    "db:studio": "pnpm --filter @ysap/api db:studio"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "typescript": "^5.3.3"
+  },
+  "packageManager": "pnpm@8.15.0",
+  "engines": {
+    "node": ">=18"
+  }
+}
